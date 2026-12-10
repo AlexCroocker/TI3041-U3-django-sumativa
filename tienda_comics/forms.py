@@ -43,26 +43,6 @@ def rut_valido(rut):
 
 
 class ReservaForm(forms.Form):
-    id_comic = forms.IntegerField(widget=forms.HiddenInput())
-    nombre = forms.CharField(
-        max_length=100,
-        label="Nombre",
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control",
-                "placeholder": "",
-            }
-        ),
-    )
-    email = forms.EmailField(
-        label="Correo",
-        widget=forms.EmailInput(
-            attrs={
-                "class": "form-control",
-                "placeholder": "",
-            }
-        ),
-    )
     rut = forms.CharField(
         max_length=12,
         label="RUT",

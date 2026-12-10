@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -38,6 +39,7 @@ class Comic(models.Model):
     )
     tapa_dura = models.BooleanField("tapa dura", default=False)
     stock = models.PositiveIntegerField("stock", default=0)
+    descuento = models.PositiveIntegerField(default=0)
     disponible_venta = models.BooleanField("disponible para la venta", default=True)
 
 
@@ -51,6 +53,12 @@ class Comic(models.Model):
 
 
 class Reserva(models.Model):
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reservas",
+        verbose_name="cuenta",
+    )
     comic = models.ForeignKey(
         Comic,
         on_delete=models.CASCADE,

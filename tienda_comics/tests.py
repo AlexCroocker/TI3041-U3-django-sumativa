@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from .admin import ComicAdmin, ReservaAdmin
 from .models import Comic, Editorial, Reserva
@@ -26,7 +29,7 @@ class RegistroYAutenticacionTests(TestCase):
         self.assertEqual(usuario.email, "ana@example.com")
         self.assertTrue(usuario.check_password(self.datos_registro["password1"]))
         self.assertContains(self.client.get("/"), "Ana Pérez")
-        self.assertContains(self.client.get("/"), "Salir")
+        self.assertContains(self.client.get("/"), "Cerrar sesión")
 
     def test_email_no_se_puede_repetir_sin_distinguir_mayusculas(self):
         usuario = get_user_model().objects.create_user(
@@ -80,13 +83,19 @@ class RegistroYAutenticacionTests(TestCase):
         response_detalle_inexistente = self.client.get("/comics/999999/")
 
         self.assertEqual(response_catalogo.status_code, 200)
-        self.assertContains(response_catalogo, "Entrar")
+        self.assertContains(response_catalogo, "Iniciar sesión")
         self.assertContains(response_catalogo, "Registrarse")
         self.assertEqual(response_detalle_inexistente.status_code, 404)
 
 
 class CatalogoYReservasTests(TestCase):
     def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="cliente",
+            first_name="Ana Pérez",
+            email="ana@example.com",
+            password="UnaClaveSegura!482",
+        )
         self.editorial = Editorial.objects.create(nombre="Editorial de prueba")
         self.comic = Comic.objects.create(
             titulo="Aventura",
@@ -97,6 +106,7 @@ class CatalogoYReservasTests(TestCase):
             stock=3,
         )
         self.reserva = Reserva.objects.create(
+            usuario=self.usuario,
             comic=self.comic,
             nombre="Ana Pérez",
             correo="ana@example.com",
@@ -169,9 +179,19 @@ class CatalogoYReservasTests(TestCase):
                 self.reserva.rut = rut
                 self.assertEqual(reserva_admin.rut_formateado(self.reserva), rut_esperado)
 
+    def test_admin_muestra_la_cuenta_asociada_a_la_reserva(self):
+        self.assertIn("usuario", ReservaAdmin.list_display)
+
 
 class CatalogoPublicoTests(TestCase):
     def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="cliente",
+            first_name="Ana Pérez",
+            email="ana@example.com",
+            password="UnaClaveSegura!482",
+        )
+        self.client.force_login(self.usuario)
         self.editorial = Editorial.objects.create(nombre="Editorial principal")
         self.otra_editorial = Editorial.objects.create(nombre="Otra editorial")
         self.comic = Comic.objects.create(
@@ -275,9 +295,8 @@ class CatalogoPublicoTests(TestCase):
         response = self.client.post(
             f"/reserva/{comic.pk}/",
             {
-                "id_comic": comic.pk,
-                "nombre": "Carlos Rojas",
-                "email": "carlos@example.com",
+                "nombre": "Nombre no confiable",
+                "email": "otro@example.com",
                 "rut": "12.345.678-5",
                 "cantidad": 2,
             },
@@ -289,10 +308,13 @@ class CatalogoPublicoTests(TestCase):
         self.assertEqual(Reserva.objects.filter(comic=comic).count(), 1)
 
         reserva = Reserva.objects.get(comic=comic)
+        self.assertEqual(reserva.usuario, self.usuario)
+        self.assertEqual(reserva.nombre, self.usuario.first_name)
+        self.assertEqual(reserva.correo, self.usuario.email)
         comprobante = self.client.get(f"/reserva/comprobante/{reserva.codigo}/")
         self.assertEqual(comprobante.status_code, 200)
         self.assertContains(comprobante, reserva.codigo)
-        self.assertContains(comprobante, "Carlos Rojas")
+        self.assertContains(comprobante, "Ana Pérez")
         self.assertContains(comprobante, "$14.000")
         self.assertEqual(Reserva.objects.filter(comic=comic).count(), 1)
 
@@ -309,9 +331,6 @@ class CatalogoPublicoTests(TestCase):
         invalid_rut = self.client.post(
             f"/reserva/{comic.pk}/",
             {
-                "id_comic": comic.pk,
-                "nombre": "Ana Pérez",
-                "email": "ana@example.com",
                 "rut": "12.345.678-1",
                 "cantidad": 1,
             },
@@ -322,9 +341,6 @@ class CatalogoPublicoTests(TestCase):
         stock_excedido = self.client.post(
             f"/reserva/{comic.pk}/",
             {
-                "id_comic": comic.pk,
-                "nombre": "Ana Pérez",
-                "email": "ana@example.com",
                 "rut": "12.345.678-5",
                 "cantidad": 3,
             },
@@ -354,9 +370,10 @@ class CatalogoPublicoTests(TestCase):
 
     def test_historial_muestra_reservas_y_enlaces_de_navegacion(self):
         reserva = Reserva.objects.create(
+            usuario=self.usuario,
             comic=self.comic,
-            nombre="María Soto",
-            correo="maria@example.com",
+            nombre=self.usuario.first_name,
+            correo=self.usuario.email,
             rut="12.345.678-5",
             cantidad=2,
         )
@@ -365,9 +382,87 @@ class CatalogoPublicoTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Historial de reservas")
-        self.assertContains(response, "María Soto")
+        self.assertContains(response, "Ana Pérez")
         self.assertContains(response, reserva.codigo)
         self.assertContains(response, "$25.000")
         self.assertContains(response, "Ver comprobante")
         self.assertContains(response, "Volver al catálogo")
         self.assertContains(response, 'href="/reservas/">Mis reservas</a>')
+
+    def test_sin_sesion_reserva_redirige_a_login_y_retorna_al_comic(self):
+        self.client.logout()
+        reserva_url = f"/reserva/{self.comic.pk}/"
+
+        response = self.client.get(reserva_url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response.url)
+        self.assertIn(reserva_url, response.url)
+
+        login_response = self.client.post(
+            "/accounts/login/",
+            {
+                "username": "cliente",
+                "password": "UnaClaveSegura!482",
+                "next": reserva_url,
+            },
+        )
+
+        self.assertRedirects(login_response, reserva_url)
+        self.assertContains(self.client.get(reserva_url), "Reservar Aventura espacial")
+
+    def test_formulario_reserva_solo_pide_rut_y_cantidad(self):
+        response = self.client.get(f"/reserva/{self.comic.pk}/")
+
+        self.assertEqual(set(response.context["form"].fields), {"rut", "cantidad"})
+        self.assertNotContains(response, 'name="nombre"')
+        self.assertNotContains(response, 'name="email"')
+
+    def test_historial_y_comprobante_solo_muestran_reservas_propias(self):
+        ahora = timezone.now()
+        propia = Reserva.objects.create(
+            usuario=self.usuario,
+            comic=self.comic,
+            nombre=self.usuario.first_name,
+            correo=self.usuario.email,
+            rut="12.345.678-5",
+            cantidad=1,
+            fecha_hora=ahora - timedelta(days=1),
+        )
+        reciente = Reserva.objects.create(
+            usuario=self.usuario,
+            comic=self.comic,
+            nombre=self.usuario.first_name,
+            correo=self.usuario.email,
+            rut="12.345.678-5",
+            cantidad=1,
+            fecha_hora=ahora,
+        )
+        otra_persona = get_user_model().objects.create_user(
+            username="otra",
+            first_name="Carlos Rojas",
+            email="carlos@example.com",
+            password="OtraClaveSegura!482",
+        )
+        ajena = Reserva.objects.create(
+            usuario=otra_persona,
+            comic=self.comic,
+            nombre=otra_persona.first_name,
+            correo=otra_persona.email,
+            rut="12.345.678-5",
+            cantidad=1,
+        )
+
+        historial = self.client.get("/reservas/")
+        self.assertContains(historial, propia.codigo)
+        self.assertContains(historial, reciente.codigo)
+        self.assertNotContains(historial, ajena.codigo)
+        self.assertEqual(
+            list(historial.context["reservas"].values_list("pk", flat=True)),
+            [reciente.pk, propia.pk],
+        )
+
+        response_propio = self.client.get(f"/reserva/comprobante/{propia.codigo}/")
+        self.assertEqual(response_propio.status_code, 200)
+        response_ajeno = self.client.get(f"/reserva/comprobante/{ajena.codigo}/")
+        self.assertEqual(response_ajeno.status_code, 404)

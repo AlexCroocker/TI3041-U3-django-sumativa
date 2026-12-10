@@ -97,7 +97,6 @@
 
                     <form method="post" class="reservation-form" novalidate>
                         {% csrf_token %}
-                        {{ form.id_comic }}
 
                         {% if form.non_field_errors %}
                             <div class="field-error non-field-error">{{ form.non_field_errors|join:", " }}</div>
@@ -105,15 +104,13 @@
 
                         <div class="field-grid">
                             {% for field in form %}
-                                {% if field.name != 'id_comic' %}
-                                    <div class="field-group">
-                                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                        {{ field }}
-                                        {% if field.errors %}
-                                            <div class="field-error">{{ field.errors|join:", " }}</div>
-                                        {% endif %}
-                                    </div>
-                                {% endif %}
+                                <div class="field-group">
+                                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% if field.errors %}
+                                        <div class="field-error">{{ field.errors|join:", " }}</div>
+                                    {% endif %}
+                                </div>
                             {% endfor %}
                         </div>
 

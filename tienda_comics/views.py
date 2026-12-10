@@ -1,4 +1,5 @@
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -64,6 +65,7 @@ def detalle_comic(request, pk):
     return render(request, "tienda_comics/detalle_comic.html", {"comic": comic})
 
 
+@login_required
 def reserva_comic(request, id_comic):
     comic = get_object_or_404(Comic, pk=id_comic, disponible_venta=True)
 
@@ -73,7 +75,7 @@ def reserva_comic(request, id_comic):
             "tienda_comics/reservar_comic.html",
             {
                 "comic": comic,
-                "form": ReservaForm(initial={"id_comic": comic.id}),
+                "form": ReservaForm(),
                 "agotado": True,
             },
         )
@@ -96,9 +98,10 @@ def reserva_comic(request, id_comic):
                     )
 
                 reserva = Reserva.objects.create(
+                    usuario=request.user,
                     comic=comic_actualizado,
-                    nombre=form.cleaned_data["nombre"],
-                    correo=form.cleaned_data["email"],
+                    nombre=request.user.first_name,
+                    correo=request.user.email,
                     rut=form.cleaned_data["rut"],
                     cantidad=cantidad,
                 )
@@ -107,7 +110,7 @@ def reserva_comic(request, id_comic):
 
             return redirect("comprobante_reserva", codigo=reserva.codigo)
     else:
-        form = ReservaForm(initial={"id_comic": comic.id})
+        form = ReservaForm()
 
     return render(
         request,
@@ -116,10 +119,12 @@ def reserva_comic(request, id_comic):
     )
 
 
+@login_required
 def comprobante_reserva(request, codigo):
     reserva = get_object_or_404(
         Reserva.objects.select_related("comic", "comic__editorial"),
         codigo=codigo,
+        usuario=request.user,
     )
     return render(
         request,
@@ -128,6 +133,7 @@ def comprobante_reserva(request, codigo):
     )
 
 
+@login_required
 def historial_reservas(request):
-    reservas = Reserva.objects.select_related("comic").all()
+    reservas = Reserva.objects.filter(usuario=request.user).select_related("comic")
     return render(request, "tienda_comics/historial_reservas.html", {"reservas": reservas})

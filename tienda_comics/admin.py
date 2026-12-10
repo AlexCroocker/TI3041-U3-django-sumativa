@@ -36,6 +36,7 @@ class ComicAdmin(admin.ModelAdmin):
 class ReservaAdmin(admin.ModelAdmin):
     list_display = (
         "codigo",
+        "usuario",
         "comic",
         "nombre",
         "correo",
@@ -45,7 +46,14 @@ class ReservaAdmin(admin.ModelAdmin):
 
     )
     list_filter = ("comic",)
-    search_fields = ("codigo", "comic__titulo", "nombre", "correo", "rut")
+    search_fields = (
+        "codigo",
+        "usuario__username",
+        "comic__titulo",
+        "nombre",
+        "correo",
+        "rut",
+    )
     readonly_fields = ("codigo",)
 
     @admin.display(description="RUT")
