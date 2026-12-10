@@ -42,6 +42,7 @@ class ReservaAdmin(admin.ModelAdmin):
         "rut_formateado",
         "cantidad",
         "fecha_hora",
+
     )
     list_filter = ("comic",)
     search_fields = ("codigo", "comic__titulo", "nombre", "correo", "rut")

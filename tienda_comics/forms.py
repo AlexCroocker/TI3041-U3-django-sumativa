@@ -1,4 +1,6 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
 
 
 def rut_valido(rut):
@@ -97,3 +99,35 @@ class ReservaForm(forms.Form):
         if cantidad < 1 or cantidad > 3:
             raise forms.ValidationError("La cantidad debe estar entre 1 y 3 ejemplares.")
         return cantidad
+
+
+class RegistroForm(UserCreationForm):
+    first_name = forms.CharField(
+        max_length=150,
+        label="Nombre",
+        widget=forms.TextInput(attrs={"autocomplete": "given-name"}),
+    )
+    email = forms.EmailField(
+        required=True,
+        label="Correo electrónico",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+
+    class Meta(UserCreationForm.Meta):
+        model = get_user_model()
+        fields = ("username", "first_name", "email")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Nombre de usuario"
+        self.fields["username"].widget.attrs["autocomplete"] = "username"
+        self.fields["password1"].label = "Contraseña"
+        self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password2"].label = "Repetir contraseña"
+        self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if self._meta.model.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Ya existe una cuenta con este correo electrónico.")
+        return email

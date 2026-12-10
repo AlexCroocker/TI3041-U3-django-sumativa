@@ -1,9 +1,88 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from .admin import ComicAdmin, ReservaAdmin
 from .models import Comic, Editorial, Reserva
+
+
+class RegistroYAutenticacionTests(TestCase):
+    def setUp(self):
+        self.datos_registro = {
+            "username": "ana",
+            "first_name": "Ana Pérez",
+            "email": "ana@example.com",
+            "password1": "UnaClaveSegura!482",
+            "password2": "UnaClaveSegura!482",
+        }
+
+    def test_registro_crea_cuenta_con_email_y_autentica(self):
+        response = self.client.post("/accounts/register/", self.datos_registro)
+
+        self.assertRedirects(response, "/")
+        usuario = get_user_model().objects.get(username="ana")
+        self.assertEqual(usuario.first_name, "Ana Pérez")
+        self.assertEqual(usuario.email, "ana@example.com")
+        self.assertTrue(usuario.check_password(self.datos_registro["password1"]))
+        self.assertContains(self.client.get("/"), "Ana Pérez")
+        self.assertContains(self.client.get("/"), "Salir")
+
+    def test_email_no_se_puede_repetir_sin_distinguir_mayusculas(self):
+        usuario = get_user_model().objects.create_user(
+            username="existente",
+            first_name="Usuario existente",
+            email="ana@example.com",
+            password="UnaClaveSegura!482",
+        )
+        self.datos_registro["email"] = usuario.email.upper()
+
+        response = self.client.post("/accounts/register/", self.datos_registro)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ya existe una cuenta con este correo electrónico.")
+        self.assertEqual(get_user_model().objects.filter(email__iexact=usuario.email).count(), 1)
+
+    def test_no_permite_registro_sin_email_o_con_claves_distintas(self):
+        datos_sin_email = {**self.datos_registro, "email": ""}
+        respuesta_sin_email = self.client.post("/accounts/register/", datos_sin_email)
+        self.assertIn("email", respuesta_sin_email.context["form"].errors)
+
+        claves_distintas = {
+            **self.datos_registro,
+            "password2": "OtraClaveSegura!482",
+        }
+        respuesta_claves = self.client.post("/accounts/register/", claves_distintas)
+        self.assertTrue(respuesta_claves.context["form"].errors.get("password2"))
+        self.assertFalse(get_user_model().objects.filter(username="ana").exists())
+
+    def test_inicio_y_cierre_de_sesion(self):
+        get_user_model().objects.create_user(
+            username="ana",
+            first_name="Ana Pérez",
+            email="ana@example.com",
+            password="UnaClaveSegura!482",
+        )
+
+        login_response = self.client.post(
+            "/accounts/login/",
+            {"username": "ana", "password": "UnaClaveSegura!482"},
+        )
+        self.assertRedirects(login_response, "/")
+        self.assertContains(self.client.get("/"), "Ana Pérez")
+
+        logout_response = self.client.post("/accounts/logout/")
+        self.assertRedirects(logout_response, "/")
+        self.assertContains(self.client.get("/"), "Registrarse")
+
+    def test_catalogo_y_detalle_siguen_siendo_publicos(self):
+        response_catalogo = self.client.get("/")
+        response_detalle_inexistente = self.client.get("/comics/999999/")
+
+        self.assertEqual(response_catalogo.status_code, 200)
+        self.assertContains(response_catalogo, "Entrar")
+        self.assertContains(response_catalogo, "Registrarse")
+        self.assertEqual(response_detalle_inexistente.status_code, 404)
 
 
 class CatalogoYReservasTests(TestCase):

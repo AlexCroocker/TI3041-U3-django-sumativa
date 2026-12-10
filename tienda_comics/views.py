@@ -1,8 +1,32 @@
+from django.contrib.auth import login
+from django.contrib.auth.views import LoginView
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import ReservaForm
+from .forms import RegistroForm, ReservaForm
 from .models import Comic, Editorial, Reserva
+
+
+class InicioSesionView(LoginView):
+    template_name = "tienda_comics/login.html"
+    next_page = "catalogo"
+    redirect_authenticated_user = True
+
+
+def registro(request):
+    if request.user.is_authenticated:
+        return redirect("catalogo")
+
+    if request.method == "POST":
+        form = RegistroForm(request.POST)
+        if form.is_valid():
+            usuario = form.save()
+            login(request, usuario)
+            return redirect("catalogo")
+    else:
+        form = RegistroForm()
+
+    return render(request, "tienda_comics/registro.html", {"form": form})
 
 
 def catalogo(request):

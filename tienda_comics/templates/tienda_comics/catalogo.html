@@ -68,6 +68,7 @@
                             <strong>{{ comic.precio|clp }}</strong>
                             <span>CLP</span>
                         </p>
+                        
                         {% if comic.disponible_venta and comic.stock > 0 %}
                             <a class="button card-action" href="{% url 'detalle_comic' comic.pk %}">
                                 Ver detalle

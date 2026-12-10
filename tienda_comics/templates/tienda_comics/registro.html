@@ -1,0 +1,25 @@
+{% extends "tienda_comics/base.html" %}
+
+{% block title %}Registrarse | Tienda de Cómics{% endblock %}
+
+{% block content %}
+    <section class="auth-card">
+        <p class="eyebrow">Únete a la tienda</p>
+        <h1>Crear cuenta</h1>
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+            {% for field in form %}
+                <div class="field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="form-errors" role="alert">{{ error }}</div>{% endfor %}
+                </div>
+            {% endfor %}
+            <button class="button button-primary" type="submit">Crear cuenta</button>
+        </form>
+        <p>¿Ya tienes una cuenta? <a href="{% url 'login' %}">Entrar</a>.</p>
+    </section>
+{% endblock %}

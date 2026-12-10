@@ -40,6 +40,7 @@ class Comic(models.Model):
     stock = models.PositiveIntegerField("stock", default=0)
     disponible_venta = models.BooleanField("disponible para la venta", default=True)
 
+
     class Meta:
         verbose_name = "cómic"
         verbose_name_plural = "cómics"

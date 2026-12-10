@@ -33,3 +33,11 @@ Reserva pública y formulario
 -el historial de reservas se ve visualmente
 -cada vez que se haga reserva se descuenta el stock
 -El catologo se muestran los comics Disponibles y Agotados
+
+Cuentas de usuario en el sitio
+
+-El catalogo se muestra los botones Iniciar sesión y registrarse
+-Formulario de login y registro se ven visualmente y funcionan
+-Las contraseñas no deben ser nada similar a ningun otro campo como(direccion de correo, nombre de usuario, etc ...)
+-Al iniciar sesión aparece el catalogo con el nombre de usuario
+-Al cerrar sesión vuelve a estar sin usuario y con los mismos botones iniciar sesión y registrarse

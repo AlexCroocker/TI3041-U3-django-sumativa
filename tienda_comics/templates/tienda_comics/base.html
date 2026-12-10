@@ -126,6 +126,16 @@
             gap: 10px;
         }
 
+        .nav-links form {
+            margin: 0;
+        }
+
+        .nav-links button.nav-link {
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+        }
+
         .nav-link {
             padding: 9px 14px;
             border-radius: 10px;
@@ -166,6 +176,38 @@
             min-height: calc(100vh - 150px);
             margin: 0 auto;
             padding: 48px 0 72px;
+        }
+
+        .auth-card {
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 32px;
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            background: var(--paper);
+            box-shadow: var(--shadow);
+        }
+
+        .auth-card h1 {
+            margin: 0 0 24px;
+            font-family: var(--font-heading);
+        }
+
+        .auth-card form {
+            display: grid;
+            gap: 18px;
+        }
+
+        .auth-card .field input {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+
+        .form-errors {
+            color: #be123c;
         }
 
         .catalog-hero {
@@ -861,6 +903,16 @@
             <div class="nav-links">
                 <a class="nav-link nav-link-active" href="{% url 'catalogo' %}">Catálogo</a>
                 <a class="nav-link" href="{% url 'historial_reservas' %}">Mis reservas</a>
+                {% if request.user.is_authenticated %}
+                    <span class="nav-link">{{ request.user.first_name|default:request.user.username }}</span>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button class="nav-link" type="submit">Cerrar sesión</button>
+                    </form>
+                {% else %}
+                    <a class="nav-link" href="{% url 'login' %}">Iniciar sesión</a>
+                    <a class="nav-link" href="{% url 'registro' %}">Registrarse</a>
+                {% endif %}
             </div>
         </nav>
     </header>
