@@ -466,3 +466,113 @@ class CatalogoPublicoTests(TestCase):
         self.assertEqual(response_propio.status_code, 200)
         response_ajeno = self.client.get(f"/reserva/comprobante/{ajena.codigo}/")
         self.assertEqual(response_ajeno.status_code, 404)
+
+
+class ApiPublicaTests(TestCase):
+    def setUp(self):
+        self.editorial = Editorial.objects.create(nombre="Editorial principal")
+        self.otra_editorial = Editorial.objects.create(nombre="Otra editorial")
+        self.comic = Comic.objects.create(
+            titulo="Batman: Año uno",
+            editorial=self.editorial,
+            portada="portadas/batman.webp",
+            precio=12500,
+            numero_tomo=1,
+            stock=4,
+        )
+        self.comic_agotado = Comic.objects.create(
+            titulo="Batman: El regreso",
+            editorial=self.editorial,
+            portada="portadas/batman.webp",
+            precio=9000,
+            numero_tomo=2,
+            stock=0,
+        )
+        self.comic_otra_editorial = Comic.objects.create(
+            titulo="Batman: Año dos",
+            editorial=self.otra_editorial,
+            portada="portadas/batman.webp",
+            precio=8000,
+            numero_tomo=2,
+            stock=2,
+        )
+        self.comic_no_disponible = Comic.objects.create(
+            titulo="Batman: Edición retirada",
+            editorial=self.editorial,
+            portada="portadas/batman.webp",
+            precio=7000,
+            numero_tomo=3,
+            stock=2,
+            disponible_venta=False,
+        )
+
+    def test_api_publica_editoriales_y_comics_disponibles_sin_autenticacion(self):
+        editoriales = self.client.get("/api/editoriales/")
+        comics = self.client.get("/api/comics/")
+
+        self.assertEqual(editoriales.status_code, 200)
+        self.assertEqual(
+            editoriales.json(),
+            [
+                {"id": self.editorial.pk, "nombre": "Editorial principal"},
+                {"id": self.otra_editorial.pk, "nombre": "Otra editorial"},
+            ],
+        )
+        self.assertEqual(comics.status_code, 200)
+        resultados = {comic["id"]: comic for comic in comics.json()}
+        self.assertEqual(set(resultados), {
+            self.comic.pk,
+            self.comic_agotado.pk,
+            self.comic_otra_editorial.pk,
+        })
+        self.assertEqual(
+            resultados[self.comic.pk],
+            {
+                "id": self.comic.pk,
+                "titulo": "Batman: Año uno",
+                "editorial_nombre": "Editorial principal",
+                "precio": "12500",
+                "stock": 4,
+                "agotado": False,
+                "portada": "http://testserver/media/portadas/batman.webp",
+            },
+        )
+        self.assertTrue(resultados[self.comic_agotado.pk]["agotado"])
+
+    def test_busqueda_y_filtro_de_editorial_se_pueden_combinar(self):
+        response = self.client.get(
+            "/api/comics/",
+            {"editorial": self.editorial.pk, "buscar": "batman"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {comic["id"] for comic in response.json()},
+            {self.comic.pk, self.comic_agotado.pk},
+        )
+
+    def test_detalle_solo_devuelve_comics_disponibles(self):
+        response = self.client.get(f"/api/comics/{self.comic.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["id"], self.comic.pk)
+
+        for comic_id in (self.comic_no_disponible.pk, self.comic.pk + 100):
+            with self.subTest(comic_id=comic_id):
+                unavailable = self.client.get(f"/api/comics/{comic_id}/")
+                self.assertEqual(unavailable.status_code, 404)
+
+    def test_api_solo_lectura_rechaza_metodos_de_escritura(self):
+        comic_detail = f"/api/comics/{self.comic.pk}/"
+        editorial_detail = f"/api/editoriales/{self.editorial.pk}/"
+
+        for url in ("/api/comics/", "/api/editoriales/"):
+            with self.subTest(method="POST", url=url):
+                self.assertEqual(self.client.post(url, {}).status_code, 405)
+
+        for method in ("put", "patch", "delete"):
+            with self.subTest(method=method, resource="comic"):
+                response = getattr(self.client, method)(comic_detail, {})
+                self.assertEqual(response.status_code, 405)
+            with self.subTest(method=method, resource="editorial"):
+                response = getattr(self.client, method)(editorial_detail, {})
+                self.assertEqual(response.status_code, 405)
