@@ -1,2 +1,15 @@
-.venv
-__pycache__
+# Entornos virtuales
+.venv/
+venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.py[cod]
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Archivos estáticos generados
+staticfiles/
