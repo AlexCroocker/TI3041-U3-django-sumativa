@@ -1,11 +1,11 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import RegistroForm, ReservaForm
 from .models import Comic, Editorial, Reserva
+from .services import ReservaError, crear_reserva
 
 
 class InicioSesionView(LoginView):
@@ -83,30 +83,21 @@ def reserva_comic(request, id_comic):
     if request.method == "POST":
         form = ReservaForm(request.POST)
         if form.is_valid():
-            cantidad = form.cleaned_data["cantidad"]
-            with transaction.atomic():
-                comic_actualizado = Comic.objects.select_for_update().get(pk=comic.pk)
-                if cantidad > comic_actualizado.stock:
-                    form.add_error(
-                        "cantidad",
-                        f"Solo quedan {comic_actualizado.stock} ejemplar(es) disponibles.",
-                    )
-                    return render(
-                        request,
-                        "tienda_comics/reservar_comic.html",
-                        {"comic": comic_actualizado, "form": form},
-                    )
-
-                reserva = Reserva.objects.create(
+            try:
+                reserva = crear_reserva(
                     usuario=request.user,
-                    comic=comic_actualizado,
-                    nombre=request.user.first_name,
-                    correo=request.user.email,
+                    comic=comic,
                     rut=form.cleaned_data["rut"],
-                    cantidad=cantidad,
+                    cantidad=form.cleaned_data["cantidad"],
                 )
-                comic_actualizado.stock -= cantidad
-                comic_actualizado.save(update_fields=["stock"])
+            except ReservaError as error:
+                form.add_error(error.field, str(error))
+                comic.refresh_from_db()
+                return render(
+                    request,
+                    "tienda_comics/reservar_comic.html",
+                    {"comic": comic, "form": form},
+                )
 
             return redirect("comprobante_reserva", codigo=reserva.codigo)
     else:
