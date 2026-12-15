@@ -79,6 +79,8 @@ class ReservaSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "usuario",
+            "nombre",
+            "correo",
             "fecha_hora",
             "codigo",
         ]

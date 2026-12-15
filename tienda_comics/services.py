@@ -26,8 +26,8 @@ def crear_reserva(*, usuario, comic, rut, cantidad, nombre=None, correo=None):
     reserva = Reserva.objects.create(
         usuario=usuario,
         comic=comic_actualizado,
-        nombre=usuario.first_name if nombre is None else nombre,
-        correo=usuario.email if correo is None else correo,
+        nombre=usuario.get_full_name().strip() or usuario.username,
+        correo=usuario.email or "",
         rut=rut,
         cantidad=cantidad,
     )

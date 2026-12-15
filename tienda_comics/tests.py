@@ -742,7 +742,7 @@ class ApiPrivadaJwtTests(TestCase):
         self.assertEqual(self.comic.stock, 3)
         self.assertEqual(Reserva.objects.filter(comic=self.comic).count(), 1)
 
-    def test_crear_reserva_guarda_nombre_y_correo_enviados(self):
+    def test_crear_reserva_usa_nombre_y_correo_del_usuario_autenticado(self):
         token = self.obtener_access()
         response = self.client.post(
             "/api/reservas/",
@@ -760,8 +760,11 @@ class ApiPrivadaJwtTests(TestCase):
         self.assertEqual(response.status_code, 201)
         reserva = Reserva.objects.get(pk=response.json()["id"])
         self.comic.refresh_from_db()
-        self.assertEqual(reserva.nombre, "Cliente Uno")
-        self.assertEqual(reserva.correo, "cliente1@ejemplo.com")
+        self.assertEqual(
+            reserva.nombre,
+            self.usuario.get_full_name().strip() or self.usuario.username,
+        )
+        self.assertEqual(reserva.correo, self.usuario.email or "")
         self.assertEqual(reserva.usuario, self.usuario)
         self.assertEqual(self.comic.stock, 4)
         self.assertEqual(Reserva.objects.filter(comic=self.comic).count(), 1)
